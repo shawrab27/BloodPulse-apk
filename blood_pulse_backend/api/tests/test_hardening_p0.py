@@ -132,3 +132,33 @@ class HardeningP0H2Tests(TestCase):
         res2 = self.client.post('/api/emergency/requests/1/bulk-dispatch/', {}, format='json')
         self.assertEqual(res1.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(res2.status_code, status.HTTP_404_NOT_FOUND)
+
+
+class HardeningP0H3Tests(TestCase):
+    def setUp(self):
+        from api.models import DonorProfile
+        self.user = User.objects.create_user(
+            username='h3_user_exact',
+            email='H3User@Example.com',
+            first_name='Rahim',
+            last_name='Uddin',
+            password='StrongPassword123!',
+        )
+        DonorProfile.objects.create(
+            user=self.user,
+            blood_group='O+',
+            district='Dhaka',
+            phone_number='+8801712345001',
+        )
+
+    def test_multifield_backend_allows_only_exact_username_email_phone(self):
+        from django.contrib.auth import authenticate
+        # Exact username, case-insensitive exact email, and normalized phone succeed
+        self.assertEqual(authenticate(username='h3_user_exact', password='StrongPassword123!'), self.user)
+        self.assertEqual(authenticate(username='h3user@example.com', password='StrongPassword123!'), self.user)
+        self.assertEqual(authenticate(username='01712345001', password='StrongPassword123!'), self.user)
+
+        # Partial username, partial first_name, and first_name must NOT authenticate
+        self.assertIsNone(authenticate(username='h3_user', password='StrongPassword123!'))
+        self.assertIsNone(authenticate(username='Rah', password='StrongPassword123!'))
+        self.assertIsNone(authenticate(username='Rahim', password='StrongPassword123!'))

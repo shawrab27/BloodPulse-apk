@@ -30,12 +30,10 @@ class MultiFieldModelBackend(ModelBackend):
         from api.phone_utils import get_phone_variants
         phone_variants = get_phone_variants(clean_user)
 
-        # Query filter building
+        # Query filter building: exact username, case-insensitive exact email, and normalized phone
         q = (
             Q(username__iexact=clean_user) |
-            Q(email__iexact=clean_user) |
-            Q(first_name__iexact=clean_user) |
-            Q(last_name__iexact=clean_user)
+            Q(email__iexact=clean_user)
         )
 
         for pv in phone_variants:
@@ -46,22 +44,9 @@ class MultiFieldModelBackend(ModelBackend):
                 Q(donorprofile__phone_number__endswith=pv)
             )
 
-        if ' ' in clean_user:
-            parts = clean_user.split(None, 1)
-            q |= Q(first_name__iexact=parts[0], last_name__iexact=parts[1])
-
-        # Also support sub-string name match if exact didn't yield
         candidates = UserModel.objects.filter(q).distinct()
 
         for user in candidates:
-            if user.check_password(password) and self.user_can_authenticate(user):
-                return user
-
-        # Fallback: check if clean_user matches first_name case-insensitively with partial
-        fallback_candidates = UserModel.objects.filter(
-            Q(first_name__icontains=clean_user) | Q(username__icontains=clean_user)
-        ).distinct()
-        for user in fallback_candidates:
             if user.check_password(password) and self.user_can_authenticate(user):
                 return user
 
