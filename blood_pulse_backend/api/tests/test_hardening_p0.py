@@ -162,3 +162,36 @@ class HardeningP0H3Tests(TestCase):
         self.assertIsNone(authenticate(username='h3_user', password='StrongPassword123!'))
         self.assertIsNone(authenticate(username='Rah', password='StrongPassword123!'))
         self.assertIsNone(authenticate(username='Rahim', password='StrongPassword123!'))
+
+
+class HardeningP0H4Tests(TestCase):
+    def setUp(self):
+        from django.utils import timezone
+        from api.models import BloodRequest, DonorProfile, RequestAcceptance
+        self.client = APIClient()
+        self.req_user = User.objects.create_user(username='h4_req', password='StrongPassword123!')
+        self.donor_user = User.objects.create_user(username='h4_donor', password='StrongPassword123!')
+        self.donor = DonorProfile.objects.create(
+            user=self.donor_user, blood_group='A+', district='Dhaka', phone_number='+8801712345002'
+        )
+        self.req = BloodRequest.objects.create(
+            requester=self.req_user, patient_name='H4 Patient', blood_group='A+', district='Dhaka', status='ACTIVE'
+        )
+        self.acceptance = RequestAcceptance.objects.create(
+            request=self.req,
+            donor=self.donor,
+            status='ON_THE_WAY',
+            last_location_update=timezone.now(),
+        )
+
+    def test_x_bypass_throttle_header_ignored_in_journey_location(self):
+        from django.test import override_settings
+        self.client.force_authenticate(user=self.donor_user)
+        with override_settings(IS_TESTING=False, DEBUG=False):
+            res = self.client.post(
+                f'/api/journeys/{self.acceptance.id}/location/',
+                {'lat': 23.8103, 'lng': 90.4125},
+                format='json',
+                HTTP_X_BYPASS_THROTTLE='1',
+            )
+        self.assertEqual(res.status_code, status.HTTP_429_TOO_MANY_REQUESTS)

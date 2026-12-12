@@ -862,7 +862,7 @@ def journey_location_view(request, pk):
         from django.conf import settings
         from api.conf import DONOR_LOCATION_UPDATE_INTERVAL_SECONDS
         is_testing = getattr(settings, 'IS_TESTING', False)
-        if acceptance.last_location_update and not is_testing and not settings.DEBUG and not request.headers.get('X-Bypass-Throttle'):
+        if acceptance.last_location_update and not is_testing and not settings.DEBUG:
             elapsed = (now - acceptance.last_location_update).total_seconds()
             if elapsed < DONOR_LOCATION_UPDATE_INTERVAL_SECONDS:
                 return Response({
