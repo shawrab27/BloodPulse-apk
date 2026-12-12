@@ -939,6 +939,11 @@ class ExecutiveMemberViewSet(viewsets.ModelViewSet):
     queryset = ExecutiveMember.objects.all()
     serializer_class = ExecutiveMemberSerializer
 
+    def get_permissions(self):
+        if self.action in ['list', 'retrieve']:
+            return [AllowAny()]
+        return [IsAdminUser()]
+
 
 class RegisterClubView(APIView):
     """
@@ -1973,4 +1978,8 @@ class NotificationListView(APIView):
 class HealthAccessoryViewSet(viewsets.ModelViewSet):
     queryset = HealthAccessory.objects.filter(is_active=True).order_by('display_order')
     serializer_class = HealthAccessorySerializer
-    permission_classes = [permissions.AllowAny]  # Keep it accessible for now
+
+    def get_permissions(self):
+        if self.action in ['list', 'retrieve']:
+            return [AllowAny()]
+        return [IsAdminUser()]
