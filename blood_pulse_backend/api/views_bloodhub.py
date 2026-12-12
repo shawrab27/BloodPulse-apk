@@ -2013,32 +2013,6 @@ def my_pledge_view(request):
         'has_pledge': True,
         'pledge': DisasterPledgeSerializer(pledge).data
     })
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-@throttle_classes([__import__('api.throttles', fromlist=['EmergencyBroadcastThrottle']).EmergencyBroadcastThrottle])
-def emergency_request_all_view(request, pk=None):
-    """
-    Manually dispatch notifications to all eligible donors in the area.
-    Supports either POST /api/emergency/requests/<pk>/bulk-dispatch/ or
-    POST /api/emergency/requests/bulk-dispatch/ with request_id or blood_group filter.
-    Uses unified get_candidate_donors_for_wave and evaluate_donor_eligibility.
-    """
-    req_id = pk or request.data.get('request_id')
-    if req_id:
-        blood_req = BloodRequest.objects.filter(id=req_id).first()
-        if not blood_req:
-            return Response({'error': 'Blood request not found.'}, status=status.HTTP_404_NOT_FOUND)
-
-        effective_wave = min(getattr(blood_req, 'current_wave', 1) + 1, 4)
-        candidates = get_candidate_donors_for_wave(blood_req, wave_number=effective_wave)
-        if not candidates:
-            return Response({'message': 'No eligible donors found.', 'notified': 0}, status=status.HTTP_200_OK)
-
-        dispatched = dispatch_wave_notifications(blood_req, candidates, wave_number=effective_wave)
-        return Response({'message': f'Notified {dispatched} donors.', 'notified': dispatched}, status=status.HTTP_200_OK)
-
-    # General broadcast without saved request (e.g. preview / ad-hoc query)
-    return Response({'message': 'No eligible donors found.', 'notified': 0}, status=status.HTTP_200_OK)
 
 
 @api_view(['PATCH'])

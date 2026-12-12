@@ -117,3 +117,18 @@ class HardeningP0H1Tests(TestCase):
             self.client.post('/api/executive-members/', payload, format='json').status_code,
             status.HTTP_201_CREATED,
         )
+
+
+class HardeningP0H2Tests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.user = User.objects.create_user(
+            username='h2_user', password='StrongPassword123!'
+        )
+
+    def test_bulk_dispatch_routes_removed(self):
+        self.client.force_authenticate(user=self.user)
+        res1 = self.client.post('/api/emergency/requests/bulk-dispatch/', {}, format='json')
+        res2 = self.client.post('/api/emergency/requests/1/bulk-dispatch/', {}, format='json')
+        self.assertEqual(res1.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(res2.status_code, status.HTTP_404_NOT_FOUND)
