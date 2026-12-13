@@ -108,6 +108,7 @@ class CommunitiesIntegrationTests(TestCase):
             phone_number="+8801744444444",
             show_contact=True,
             verified_by_admin=True,
+            consent_to_publish=True,
         )
         m2 = ExecutiveMember.objects.create(
             club=c1,
@@ -124,6 +125,15 @@ class CommunitiesIntegrationTests(TestCase):
             phone_number="+8801766666666",
             show_contact=False,
             verified_by_admin=True,
+        )
+        m4 = ExecutiveMember.objects.create(
+            club=c1,
+            name="No Consent Treasurer",
+            designation="Treasurer",
+            phone_number="+8801777777777",
+            show_contact=True,
+            verified_by_admin=True,
+            consent_to_publish=False,
         )
 
         res = self.client.get('/api/local-clubs/')
@@ -147,14 +157,17 @@ class CommunitiesIntegrationTests(TestCase):
         im1 = next((m for m in exec_members if m['name'] == m1.name), None)
         im2 = next((m for m in exec_members if m['name'] == m2.name), None)
         im3 = next((m for m in exec_members if m['name'] == m3.name), None)
+        im4 = next((m for m in exec_members if m['name'] == m4.name), None)
 
         self.assertIsNotNone(im1)
         self.assertIsNotNone(im2)
         self.assertIsNotNone(im3)
+        self.assertIsNotNone(im4)
 
         self.assertEqual(im1['phone_number'], "+8801744444444")
         self.assertEqual(im2['phone_number'], "")
         self.assertEqual(im3['phone_number'], "")
+        self.assertEqual(im4['phone_number'], "")
 
     def test_club_registration_consent_required(self):
         from api.models import Division, District, LocalClub, ExecutiveMember
