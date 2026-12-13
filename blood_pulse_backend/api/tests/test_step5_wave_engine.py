@@ -369,16 +369,6 @@ class SharedEligibilityCallersTests(TestCase):
         candidates = get_candidate_donors_for_wave(self.req, wave_number=1)
         self.assertEqual(candidates, [])
 
-        # 3. Bulk dispatch caller
-        self.client.force_authenticate(user=self.requester)
-        res_all = self.client.post(
-            f'/api/emergency/requests/{self.req.id}/bulk-dispatch/',
-            {},
-            format='json',
-        )
-        self.assertEqual(res_all.status_code, 200)
-        self.assertEqual(res_all.data['notified'], 0)
-
     def test_cooldown_donor_excluded_across_all_callers(self):
         """Donor on recovery cooldown (<90 days) is excluded from search, wave, and request all."""
         self.donor.last_donation_date = timezone.now().date() - timedelta(days=30)

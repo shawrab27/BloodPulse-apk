@@ -82,6 +82,7 @@ class AuthRolesIntentTests(TestCase):
             'district': 'Chittagong',
             'user_intent': 'ONLY_REQUEST',
             'full_name': 'Receiver Only',
+            'password': 'StrongPassword123!',
         }
         response = self.client.post('/api/donors/', payload, format='json')
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
