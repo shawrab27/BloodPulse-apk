@@ -15,11 +15,6 @@ class HospitalSerializer(serializers.ModelSerializer):
         model = Hospital
         fields = '__all__'
 
-class ExecutiveMemberSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = ExecutiveMember
-        fields = ['id', 'name', 'designation', 'phone_number', 'photo']
-
 
 class BloodScienceArticleSerializer(serializers.ModelSerializer):
     class Meta:
@@ -484,8 +479,8 @@ class ExecutiveMemberSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
     def get_phone_number(self, obj):
-        # Step 7.1 Decision: Phone returned/shown ONLY when show_contact AND verified_by_admin are both true
-        if obj.show_contact and obj.verified_by_admin:
+        # Require show_contact AND verified_by_admin AND consent_to_publish
+        if obj.show_contact and obj.verified_by_admin and obj.consent_to_publish:
             return obj.phone_number
         return ""
 
