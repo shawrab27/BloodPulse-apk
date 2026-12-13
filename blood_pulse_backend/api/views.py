@@ -167,11 +167,21 @@ class DonorProfileViewSet(viewsets.ModelViewSet):
         email = (data.get('email') or '').strip()
         raw_password = data.get('password')
 
-        if not user and raw_password is not None and len(raw_password) < 6:
-            return Response(
-                {'password': ['Password must be at least 6 characters.']},
-                status=status.HTTP_400_BAD_REQUEST
-            )
+        if not user:
+            if not raw_password:
+                return Response(
+                    {'password': ['Password is required.']},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            from django.contrib.auth.password_validation import validate_password
+            from django.core.exceptions import ValidationError as DjangoValidationError
+            try:
+                validate_password(raw_password)
+            except DjangoValidationError as exc:
+                return Response(
+                    {'password': list(exc.messages)},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
 
         # Validate duplicates for unauthenticated registrations before creating any records
         if not user:
@@ -203,8 +213,7 @@ class DonorProfileViewSet(viewsets.ModelViewSet):
                     first_name=first_name,
                     last_name=last_name,
                 )
-                password_to_set = raw_password or 'password123'
-                user.set_password(password_to_set)
+                user.set_password(raw_password)
                 user.save()
             else:
                 if full_name:

@@ -195,3 +195,38 @@ class HardeningP0H4Tests(TestCase):
                 HTTP_X_BYPASS_THROTTLE='1',
             )
         self.assertEqual(res.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+
+class HardeningP0H5Tests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.base_payload = {
+            'blood_group': 'O+',
+            'district': 'Dhaka',
+            'phone_number': '01712345003',
+            'full_name': 'H5 Donor',
+            'email': 'h5donor@example.com',
+        }
+
+    def test_registration_without_password_or_weak_password_returns_400(self):
+        # Missing password
+        res_missing = self.client.post('/api/donors/', self.base_payload, format='json')
+        self.assertEqual(res_missing.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('password', res_missing.data)
+
+        # Empty password
+        empty_payload = dict(self.base_payload, password='')
+        res_empty = self.client.post('/api/donors/', empty_payload, format='json')
+        self.assertEqual(res_empty.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('password', res_empty.data)
+
+        # Weak password (fails Django password validation)
+        weak_payload = dict(self.base_payload, password='password123')
+        res_weak = self.client.post('/api/donors/', weak_payload, format='json')
+        self.assertEqual(res_weak.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('password', res_weak.data)
+
+        # Strong password succeeds
+        ok_payload = dict(self.base_payload, password='StrongUniquePassword2026!')
+        res_ok = self.client.post('/api/donors/', ok_payload, format='json')
+        self.assertEqual(res_ok.status_code, status.HTTP_201_CREATED)
