@@ -859,10 +859,8 @@ def journey_location_view(request, pk):
             return Response({'status': 'ignored', 'message': f'Journey tracking stopped (status is {acceptance.status})'}, status=status.HTTP_200_OK)
 
         # Server-side throttling: donor location updates throttled to at most once per DONOR_LOCATION_UPDATE_INTERVAL_SECONDS
-        from django.conf import settings
         from api.conf import DONOR_LOCATION_UPDATE_INTERVAL_SECONDS
-        is_testing = getattr(settings, 'IS_TESTING', False)
-        if acceptance.last_location_update and not is_testing and not settings.DEBUG:
+        if acceptance.last_location_update:
             elapsed = (now - acceptance.last_location_update).total_seconds()
             if elapsed < DONOR_LOCATION_UPDATE_INTERVAL_SECONDS:
                 return Response({

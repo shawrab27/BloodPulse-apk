@@ -122,11 +122,21 @@ def request_otp(request):
         return _generic_success()
 
     now = timezone.now()
+    fifteen_min_ago = now - timedelta(minutes=15)
+    max_attempts = int(os.environ.get('OTP_MAX_ATTEMPTS', 5))
+
+    # If account is locked out from 5 failed OTP attempts, a new OTP request must not reset it.
+    if PasswordResetOTP.objects.filter(
+        user=user,
+        attempts__gte=max_attempts,
+        last_sent_at__gte=fifteen_min_ago,
+    ).exists():
+        return _generic_success()
+
     cooldown_seconds = int(os.environ.get('OTP_RESEND_SECONDS', 60))
     cooldown_time = now - timedelta(seconds=cooldown_seconds)
 
     # Enforce max 3 resends per 15 minutes per email (silently return generic success for anti-enumeration)
-    fifteen_min_ago = now - timedelta(minutes=15)
     recent_resends_count = (
         PasswordResetOTP.objects
         .filter(user=user, created_at__gte=fifteen_min_ago)
@@ -225,7 +235,20 @@ def verify_otp(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
+    max_attempts = int(os.environ.get('OTP_MAX_ATTEMPTS', 5))
+    lockout_window = timezone.now() - timedelta(minutes=15)
+
     with transaction.atomic():
+        if PasswordResetOTP.objects.filter(
+            user=user,
+            attempts__gte=max_attempts,
+            last_sent_at__gte=lockout_window,
+        ).exists():
+            return Response(
+                {'detail': 'Too many attempts. Request a new code after 15 minutes.'},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+
         otp_record = (
             PasswordResetOTP.objects
             .select_for_update()
@@ -240,10 +263,10 @@ def verify_otp(request):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        max_attempts = int(os.environ.get('OTP_MAX_ATTEMPTS', 5))
         if otp_record.attempts >= max_attempts:
             if not otp_record.is_used:
                 otp_record.is_used = True
+                otp_record.last_sent_at = timezone.now()
                 otp_record.save()
             return Response(
                 {'detail': 'Too many attempts. Request a new code.'},
@@ -263,6 +286,7 @@ def verify_otp(request):
             otp_record.attempts += 1
             if otp_record.attempts >= max_attempts:
                 otp_record.is_used = True
+                otp_record.last_sent_at = timezone.now()
                 otp_record.save()
                 return Response(
                     {'detail': 'Too many attempts. Request a new code.'},
@@ -306,7 +330,20 @@ def confirm_reset(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
+    max_attempts = int(os.environ.get('OTP_MAX_ATTEMPTS', 5))
+    lockout_window = timezone.now() - timedelta(minutes=15)
+
     with transaction.atomic():
+        if PasswordResetOTP.objects.filter(
+            user=user,
+            attempts__gte=max_attempts,
+            last_sent_at__gte=lockout_window,
+        ).exists():
+            return Response(
+                {'detail': 'Too many attempts. Request a new code after 15 minutes.'},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+
         otp_record = (
             PasswordResetOTP.objects
             .select_for_update()
@@ -321,10 +358,10 @@ def confirm_reset(request):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        max_attempts = int(os.environ.get('OTP_MAX_ATTEMPTS', 5))
         if otp_record.attempts >= max_attempts:
             if not otp_record.is_used:
                 otp_record.is_used = True
+                otp_record.last_sent_at = timezone.now()
                 otp_record.save()
             return Response(
                 {'detail': 'Too many attempts. Request a new code.'},
@@ -344,6 +381,7 @@ def confirm_reset(request):
             otp_record.attempts += 1
             if otp_record.attempts >= max_attempts:
                 otp_record.is_used = True
+                otp_record.last_sent_at = timezone.now()
                 otp_record.save()
                 return Response(
                     {'detail': 'Too many attempts. Request a new code.'},

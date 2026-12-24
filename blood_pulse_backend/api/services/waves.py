@@ -118,7 +118,7 @@ def get_candidate_donors_for_wave(blood_request, wave_number: int = 1, eval_time
             donor,
             component=blood_request.component or 'WHOLE',
             is_critical=is_critical,
-            check_quiet_hours=False,
+            check_quiet_hours=not is_critical,
             eval_time=eval_time,
         )
         if not eligibility['is_eligible']:

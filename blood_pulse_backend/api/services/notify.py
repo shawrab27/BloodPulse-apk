@@ -192,9 +192,8 @@ def dispatch_wave_notifications(blood_request, candidate_list: list, wave_number
         donor.alert_count = (donor.alert_count or 0) + 1
         donor.save(update_fields=['alert_count'])
 
-        # 4. Increment unread notification badge & create in-app Notification row
+        # 4. Create in-app Notification row & increment unread notification badge
         if donor.user:
-            UserNotificationState.increment_for_user(donor.user)
             hospital_name = getattr(blood_request.hospital, 'name', None) or blood_request.hospital_name_other or 'Hospital'
             ward_info = f" ({blood_request.ward_bed})" if getattr(blood_request, 'ward_bed', None) else ""
             notif_title = f"Urgent: {blood_request.blood_group} Blood Needed!"
@@ -207,6 +206,7 @@ def dispatch_wave_notifications(blood_request, candidate_list: list, wave_number
                 is_read=False,
                 created_at=now,
             )
+            UserNotificationState.increment_for_user(donor.user)
 
         # 5. Collect valid FCM token (strictly deduplicated across all candidates)
         if donor.fcm_token and donor.fcm_token.strip():
