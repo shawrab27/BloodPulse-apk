@@ -32,7 +32,7 @@ class PublicStatsAPITests(TestCase):
         """Anonymous client can fetch stats; response contains ONLY registered_donors and districts_covered."""
         response = self.client.get('/api/public/stats/')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(set(response.data.keys()), {'registered_donors', 'districts_covered'})
+        self.assertEqual(set(response.data.keys()), {'registered_donors', 'districts_covered', 'request_otp_required'})
         self.assertNotIn('donations_completed', response.data)
         self.assertNotIn('phone', response.data)
         self.assertNotIn('name', response.data)

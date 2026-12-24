@@ -335,5 +335,5 @@ class TwoDeviceEndToEndFlowTests(TestCase):
         self.assertEqual(new_acc.status, 'ACCEPTED')
 
         # Device A (Requester) receives notification that Device C joined
-        notif = Notification.objects.filter(user=self.requester_user, type='STANDBY_ACCEPTED').first()
+        notif = Notification.objects.filter(user=self.requester_user, type='request_accepted').first()
         self.assertIsNotNone(notif)

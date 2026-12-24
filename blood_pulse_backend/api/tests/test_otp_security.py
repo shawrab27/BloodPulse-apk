@@ -140,3 +140,8 @@ class OTPSecurityTests(TestCase):
         # Subsequent attempt even with CORRECT code is locked
         res_correct_after_lock = self.client.post('/api/auth/password-reset/verify/', {'email': self.user.email, 'otp': correct_code}, format='json')
         self.assertEqual(res_correct_after_lock.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+        # Requesting a new OTP while locked must NOT reset the lockout
+        self.client.post('/api/auth/password-reset/request/', {'email': self.user.email}, format='json')
+        res_after_new_req = self.client.post('/api/auth/password-reset/verify/', {'email': self.user.email, 'otp': correct_code}, format='json')
+        self.assertEqual(res_after_new_req.status_code, status.HTTP_429_TOO_MANY_REQUESTS)

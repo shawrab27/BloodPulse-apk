@@ -65,7 +65,7 @@ class NationalEmergencyRequestsAPITests(TestCase):
         self.assertIn('contact_phone_masked', first)
         self.assertNotIn('contact_phone', first)
         self.assertNotIn('requester_email', first)
-        self.assertTrue('****' in first['contact_phone_masked'] or '***' in first['contact_phone_masked'])
+        self.assertEqual(first['contact_phone_masked'], 'Hidden until accepted')
 
     def test_filter_by_blood_group(self):
         """Filtering by blood_group returns only matching requests."""

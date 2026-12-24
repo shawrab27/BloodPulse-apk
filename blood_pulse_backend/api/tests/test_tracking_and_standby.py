@@ -158,6 +158,7 @@ class LiveTrackingAndStandbyTests(TestCase):
 
         resp = self.client.post(f'/api/journeys/{self.acceptance.id}/issue/', {
             'issue_type': 'MEDICAL_REJECTION',
+            'reason_code': 'LOW_HEMOGLOBIN',
             'description': 'Hemoglobin test returned 11.2 g/dL (minimum 12.5 required)',
         })
         self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
@@ -184,6 +185,10 @@ class LiveTrackingAndStandbyTests(TestCase):
         self.assertEqual(offer.status, 'PENDING')
 
     def test_standby_donor_accepts_offer_and_takes_over_journey(self):
+        # Primary donor cancels first so a slot is open for standby takeover
+        self.acceptance.status = 'CANCELLED'
+        self.acceptance.save(update_fields=['status'])
+
         # Create pending standby offer
         offer = StandbyOffer.objects.create(
             request=self.blood_req,

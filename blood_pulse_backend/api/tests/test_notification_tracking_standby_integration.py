@@ -150,7 +150,7 @@ class NotificationTrackingStandbyAutomatedTests(TestCase):
         self.assertEqual(standby_offer.status, 'PENDING')
 
         # In-app notification created for standby donor
-        notif = Notification.objects.filter(user=self.standby_donor_user, type='STANDBY_OFFER').first()
+        notif = Notification.objects.filter(user=self.standby_donor_user, type='standby_offer').first()
         self.assertIsNotNone(notif)
         self.assertIn("Standby", notif.title)
 
@@ -165,5 +165,5 @@ class NotificationTrackingStandbyAutomatedTests(TestCase):
         self.assertEqual(standby_offer.status, 'ACCEPTED')
 
         # Requester receives notification that standby donor stepped up
-        req_notif = Notification.objects.filter(user=self.requester_user, type='STANDBY_ACCEPTED').first()
+        req_notif = Notification.objects.filter(user=self.requester_user, type='request_accepted').first()
         self.assertIsNotNone(req_notif)

@@ -1,16 +1,18 @@
 # Copyright (c) 2026 Nasim Uddin Shawrab. All rights reserved.
 # Part of the Blood Pulse project — unauthorized copying or distribution prohibited.
 
+from django.core.cache import cache
 from django.test import TestCase
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 from rest_framework import status
 from api.models import DonorProfile, District, Division, SocialPost
 
-User = get_user_model()
+User = get_model = get_user_model()
 
 class FeedPostValidationTestCase(TestCase):
     def setUp(self):
+        cache.clear()
         self.client = APIClient()
         self.division = Division.objects.create(name='Dhaka')
         self.district = District.objects.create(name='Dhaka', division=self.division)

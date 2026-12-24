@@ -130,7 +130,7 @@ class BloodHubEndpointsIntegrationTests(TestCase):
         self.client.force_authenticate(user=self.donor_user)
         non_matched_resp = self.client.get(f'/api/emergency/requests/{req.id}/')
         self.assertEqual(non_matched_resp.status_code, status.HTTP_200_OK)
-        self.assertIn('****', non_matched_resp.json()['contact_phone_display'])
+        self.assertEqual(non_matched_resp.json()['contact_phone_display'], 'Hidden until accepted')
         self.assertIn('Protected', non_matched_resp.json()['ward_bed_display'])
 
         # Requester view: unmasked

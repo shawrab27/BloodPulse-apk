@@ -95,6 +95,15 @@ class Step3RequestLifecycleTests(TestCase):
         )
 
     def _issue_submit_token(self, user):
+        from api.models import EmailOTP
+        EmailOTP.objects.create(
+            user=user,
+            email=user.email,
+            otp_hash=hashlib.sha256(b"123456").hexdigest(),
+            purpose="blood_request_submit",
+            is_used=False,
+            expires_at=timezone.now() + timedelta(minutes=15),
+        )
         token_str = f"tok_{timezone.now().timestamp()}_{user.id}_{RequestSubmitToken.objects.count()}"
         token_hash = hashlib.sha256(token_str.encode("utf-8")).hexdigest()
         RequestSubmitToken.objects.create(
@@ -630,7 +639,7 @@ class Step3RequestLifecycleTests(TestCase):
         unmatched_res = self.client.get(f"/api/requests/{req.id}/")
         self.assertEqual(unmatched_res.status_code, 200)
         self.assertNotEqual(unmatched_res.data["contact_phone_display"], "+8801711223344")
-        self.assertIn("*", unmatched_res.data["contact_phone_display"])
+        self.assertEqual(unmatched_res.data["contact_phone_display"], "Hidden until accepted")
 
         # Donor1 accepts request -> Donor1 is now matched and sees full contact_phone_display
         self.client.force_authenticate(user=self.donor1)

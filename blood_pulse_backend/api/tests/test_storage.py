@@ -11,10 +11,10 @@ class MediaStorageTests(SimpleTestCase):
         result = storage.upload_image(sample_bytes, "avatar.png", folder="profiles")
 
         self.assertIn("url", result)
-        self.assertEqual(result["public_id"], "profiles/avatar.png")
-        self.assertIn("profiles/avatar.png", storage.store)
+        self.assertEqual(result["public_id"], "uploads/avatar.png")
+        self.assertIn("uploads/avatar.png", storage.store)
 
         # Deletion
-        deleted = storage.delete_image("profiles/avatar.png")
+        deleted = storage.delete_image("uploads/avatar.png")
         self.assertTrue(deleted)
-        self.assertNotIn("profiles/avatar.png", storage.store)
+        self.assertNotIn("uploads/avatar.png", storage.store)

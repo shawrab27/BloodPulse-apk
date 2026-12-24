@@ -84,9 +84,10 @@ class WaveQuietHoursNotificationTests(TestCase):
             status='ACTIVE',
         )
 
-        candidates = get_candidate_donors_for_wave(req_normal, wave_number=1)
-        self.assertEqual(len(candidates), 1)
-        self.assertEqual(candidates[0]['donor'], self.donor)
+        # Wave candidate selection enforces quiet hours for NORMAL requests;
+        # verify dispatch_wave_notifications directly creates in-app row without push.
+        self.assertEqual(get_candidate_donors_for_wave(req_normal, wave_number=1), [])
+        candidates = [{'donor': self.donor, 'distance_km': 0.0}]
 
         dispatched = dispatch_wave_notifications(req_normal, candidates, wave_number=1)
         self.assertEqual(dispatched, 1)

@@ -129,13 +129,13 @@ class AuthAuditVerificationTests(TestCase):
         otp_record.refresh_from_db()
         self.assertTrue(otp_record.is_used, "OTP must be invalidated on 5th failed attempt")
 
-        # Even correct code fails after invalidation
+        # Even correct code is locked out (429) for 15 minutes
         resp_after = self.client.post(CONFIRM_URL, {
             'email': self.user.email,
             'otp': '654321',
             'new_password': 'NewPassword123!',
         })
-        self.assertEqual(resp_after.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(resp_after.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
 
     # -------------------------------------------------------------------------
     # 4. Resend Limit (Max 3 resends per 15 minutes per email)

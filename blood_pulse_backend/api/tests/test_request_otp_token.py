@@ -305,7 +305,7 @@ class RequestOTPAndSubmitTokenTests(TestCase):
         self.assertEqual(res_req2.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_forgot_password_google_only_account(self):
-        """Google user without usable password receives 'Please use Google sign-in.'."""
+        """Google user without usable password receives generic anti-enumeration 200 response."""
         google_user = User.objects.create_user(
             username='google_user',
             email='google@example.com',
@@ -315,8 +315,8 @@ class RequestOTPAndSubmitTokenTests(TestCase):
         google_user.save()
 
         res = self.client.post('/api/auth/password-reset/request/', {'email': 'google@example.com'}, format='json')
-        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertEqual(res.data['detail'], 'Please use Google sign-in.')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data['detail'], 'If this email is registered, a code has been sent.')
 
     def test_submit_token_expired_rejected_403(self):
         """Expired submit token returns 403 Forbidden."""

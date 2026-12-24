@@ -14,10 +14,18 @@ class RateLimitTest(TestCase):
         self.client.force_authenticate(user=self.user)
 
     def test_emergency_broadcast_throttle(self):
-        # Limit is 3/min
-        for i in range(3):
+        from api.models import DonorProfile
+        DonorProfile.objects.create(
+            user=self.user,
+            blood_group='O+',
+            district='Dhaka',
+            phone_number='+8801711111999',
+            is_profile_complete=True,
+        )
+        # RequestCreateUserThrottle limit is 5/hour on POST
+        for i in range(5):
             res = self.client.post('/api/emergency/requests/', {})
-            
+
         res = self.client.post('/api/emergency/requests/', {})
         self.assertEqual(res.status_code, 429)
 

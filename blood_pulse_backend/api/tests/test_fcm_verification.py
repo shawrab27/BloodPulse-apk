@@ -78,7 +78,7 @@ class FCMVerificationTests(TestCase):
 
         self.assertIn('[DRY RUN]', output)
         self.assertIn('fcm_user', output)
-        self.assertIn('Tokens found  : 1', output)
+        self.assertIn('Tokens found   : 1', output)
         self.assertIn('--confirm', output)
         # Ensure secret token is masked
         self.assertNotIn('eXample_FCM_Token_For_DryRun_998877', output)
@@ -102,7 +102,7 @@ class FCMVerificationTests(TestCase):
         output = out.getvalue()
 
         self.assertIn('[EXECUTED]', output)
-        self.assertIn('Sent successfully: 1', output)
+        self.assertIn('FCM dispatch processed for 1 token(s)', output)
         mock_send.assert_called_once()
 
     @patch('firebase_admin.messaging.send_each_for_multicast')
@@ -219,8 +219,8 @@ class FCMVerificationTests(TestCase):
         self.donor.refresh_from_db()
         self.assertIsNone(self.donor.fcm_token)
 
-    @patch('api.services.notify.send_push_to_user')
-    def test_all_seven_send_paths(self, mock_send_push):
+    @patch('api.services.notifications.notify')
+    def test_all_seven_send_paths(self, mock_notify):
         """Audit and test all 7 send paths (wave, accepted, chat, tracking, standby, closing, thanks)."""
         from api.models import BloodRequest, RequestAcceptance, DirectMessage, StandbyOffer, DonorReview
         from api.services.notify import (
@@ -232,8 +232,6 @@ class FCMVerificationTests(TestCase):
             notify_donor_thanks,
             dispatch_wave_notifications,
         )
-
-        mock_send_push.return_value = {'status': 'sent', 'sent': 1, 'failed': 0}
 
         requester = User.objects.create_user(username='req_user', password='password123')
         req = BloodRequest.objects.create(
@@ -267,10 +265,9 @@ class FCMVerificationTests(TestCase):
             units_pledged=1,
         )
         notify_donor_accepted(req, acc)
-        self.assertTrue(mock_send_push.called)
-        last_call = mock_send_push.call_args
-        self.assertEqual(last_call[0][0], requester)
-        self.assertEqual(last_call[1]['data_payload']['type'], 'DONOR_ACCEPTED')
+        self.assertTrue(mock_notify.called)
+        self.assertEqual(mock_notify.call_args.kwargs['user'], requester)
+        self.assertEqual(mock_notify.call_args.kwargs['type'], 'request_accepted')
 
         # 3. Chat message
         msg = DirectMessage.objects.create(
@@ -281,16 +278,14 @@ class FCMVerificationTests(TestCase):
             message_type='TEXT',
         )
         notify_chat_message(msg, self.user)
-        last_call = mock_send_push.call_args
-        self.assertEqual(last_call[0][0], self.user)
-        self.assertEqual(last_call[1]['data_payload']['type'], 'CHAT_MESSAGE')
+        self.assertEqual(mock_notify.call_args.kwargs['user'], self.user)
+        self.assertEqual(mock_notify.call_args.kwargs['type'], 'chat_message')
 
         # 4. Tracking event (e.g. ON_THE_WAY)
         notify_journey_update(acc, 'ON_THE_WAY', self.user)
-        last_call = mock_send_push.call_args
-        self.assertEqual(last_call[0][0], requester)
-        self.assertEqual(last_call[1]['data_payload']['type'], 'JOURNEY_UPDATE')
-        self.assertEqual(last_call[1]['data_payload']['status'], 'ON_THE_WAY')
+        self.assertEqual(mock_notify.call_args.kwargs['user'], requester)
+        self.assertEqual(mock_notify.call_args.kwargs['type'], 'tracking_update')
+        self.assertEqual(mock_notify.call_args.kwargs['payload']['status'], 'ON_THE_WAY')
 
         # 5. Standby offer
         from django.utils import timezone
@@ -302,15 +297,13 @@ class FCMVerificationTests(TestCase):
             expires_at=timezone.now() + timedelta(minutes=15),
         )
         notify_standby_offer(offer)
-        last_call = mock_send_push.call_args
-        self.assertEqual(last_call[0][0], self.user)
-        self.assertEqual(last_call[1]['data_payload']['type'], 'STANDBY_OFFER')
+        self.assertEqual(mock_notify.call_args.kwargs['user'], self.user)
+        self.assertEqual(mock_notify.call_args.kwargs['type'], 'standby_offer')
 
         # 6. Request closing
         notify_request_closed(req, 'FULFILLED')
-        last_call = mock_send_push.call_args
-        self.assertEqual(last_call[0][0], requester)
-        self.assertEqual(last_call[1]['data_payload']['type'], 'REQUEST_CLOSED')
+        self.assertEqual(mock_notify.call_args.kwargs['user'], requester)
+        self.assertEqual(mock_notify.call_args.kwargs['type'], 'donation_confirmed')
 
         # 7. Thanks / Review
         from api.models import DonationHistory
@@ -328,9 +321,8 @@ class FCMVerificationTests(TestCase):
             comment='Lifesaver! Thank you!',
         )
         notify_donor_thanks(req, self.donor, review)
-        last_call = mock_send_push.call_args
-        self.assertEqual(last_call[0][0], self.user)
-        self.assertEqual(last_call[1]['data_payload']['type'], 'DONOR_THANKS')
+        self.assertEqual(mock_notify.call_args.kwargs['user'], self.user)
+        self.assertEqual(mock_notify.call_args.kwargs['type'], 'thanks_letter')
 
     def test_firebase_service_account_assembly_from_split_env_vars(self):
         """Assembling credentials from FIREBASE_SERVICE_ACCOUNT_* split env vars produces valid dict without exposing secrets."""
@@ -364,5 +356,5 @@ class FCMVerificationTests(TestCase):
         output = out.getvalue()
         self.assertIn('[DRY RUN]', output)
         self.assertIn(self.user.username, output)
-        self.assertIn('Tokens found  : 1', output)
+        self.assertIn('Tokens found   : 1', output)
 
