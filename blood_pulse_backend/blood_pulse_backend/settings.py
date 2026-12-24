@@ -128,7 +128,6 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
         'rest_framework.authentication.SessionAuthentication',
-        'rest_framework.authentication.BasicAuthentication',
     ),
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.AllowAny',
@@ -536,6 +535,8 @@ REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'] = {
     'firebase_auth': '50/hour',
     'donors_anon': '100/hour',
     'donors_user': '1000/hour',
+    'donor_create_anon': '10/min',
+    'club_register': '5/hour',
     'requests': '50/hour',
     'request_create': os.environ.get('REQUEST_CREATE_USER_RATE', '5/hour'),
     'request_create_user': os.environ.get('REQUEST_CREATE_USER_RATE', '5/hour'),

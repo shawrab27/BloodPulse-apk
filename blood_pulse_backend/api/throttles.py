@@ -11,6 +11,24 @@ class FirebaseAuthThrottle(AnonRateThrottle):
 class DonorsAnonThrottle(AnonRateThrottle):
     scope = 'donors_anon'
 
+class DonorCreateAnonThrottle(AnonRateThrottle):
+    scope = 'donor_create_anon'
+
+    def allow_request(self, request, view):
+        if request.method != 'POST':
+            return True
+        return super().allow_request(request, view)
+
+class ClubRegisterThrottle(SimpleRateThrottle):
+    scope = 'club_register'
+
+    def get_cache_key(self, request, view):
+        ident = self.get_ident(request)
+        return self.cache_format % {
+            'scope': self.scope,
+            'ident': ident,
+        }
+
 class DonorsUserThrottle(UserRateThrottle):
     scope = 'donors_user'
 

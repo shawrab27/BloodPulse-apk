@@ -24,25 +24,25 @@ class DonorFilterD9TestCase(TestCase):
         # Donor 1: A+, Dhaka, Dhaka
         u1 = User.objects.create_user(username='donor1', password='pw')
         self.d1 = DonorProfile.objects.create(
-            user=u1, phone_number='01700000001', blood_group='A+', district='Dhaka', is_profile_complete=True
+            user=u1, phone_number='01700000001', blood_group='A+', district='Dhaka', is_profile_complete=True, is_searchable=True
         )
 
         # Donor 2: B+, Gazipur, Dhaka
         u2 = User.objects.create_user(username='donor2', password='pw')
         self.d2 = DonorProfile.objects.create(
-            user=u2, phone_number='01700000002', blood_group='B+', district='Gazipur', is_profile_complete=True
+            user=u2, phone_number='01700000002', blood_group='B+', district='Gazipur', is_profile_complete=True, is_searchable=True
         )
 
         # Donor 3: A+, Cumilla, Chattogram
         u3 = User.objects.create_user(username='donor3', password='pw')
         self.d3 = DonorProfile.objects.create(
-            user=u3, phone_number='01700000003', blood_group='A+', district='Cumilla', is_profile_complete=True
+            user=u3, phone_number='01700000003', blood_group='A+', district='Cumilla', is_profile_complete=True, is_searchable=True
         )
 
         # Donor 4: O+, Cumilla, Chattogram
         u4 = User.objects.create_user(username='donor4', password='pw')
         self.d4 = DonorProfile.objects.create(
-            user=u4, phone_number='01700000004', blood_group='O+', district='Cumilla', is_profile_complete=True
+            user=u4, phone_number='01700000004', blood_group='O+', district='Cumilla', is_profile_complete=True, is_searchable=True
         )
 
     def test_nothing_chosen_returns_everything(self):

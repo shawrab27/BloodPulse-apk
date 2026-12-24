@@ -39,17 +39,29 @@ from .utils import send_blood_request_notification
 class DonorProfileViewSet(viewsets.ModelViewSet):
     throttle_classes = [
         __import__('api.throttles', fromlist=['DonorsAnonThrottle']).DonorsAnonThrottle,
-        __import__('api.throttles', fromlist=['DonorsUserThrottle']).DonorsUserThrottle
+        __import__('api.throttles', fromlist=['DonorsUserThrottle']).DonorsUserThrottle,
+        __import__('api.throttles', fromlist=['DonorCreateAnonThrottle']).DonorCreateAnonThrottle,
     ]
     queryset = DonorProfile.objects.all()
     serializer_class = DonorProfileSerializer
 
     # USER RULE - do not change: Server-side filtering via query params (/api/donors/) (B1)
     def get_queryset(self):
-        qs = DonorProfile.objects.all()
         req = getattr(self, 'request', None)
         if not req:
-            return qs
+            return DonorProfile.objects.filter(is_searchable=True)
+
+        user = getattr(req, 'user', None)
+        if getattr(self, 'action', None) in ('list', 'retrieve'):
+            if user and user.is_authenticated:
+                if user.is_staff:
+                    qs = DonorProfile.objects.all()
+                else:
+                    qs = DonorProfile.objects.filter(Q(is_searchable=True) | Q(user=user))
+            else:
+                qs = DonorProfile.objects.filter(is_searchable=True)
+        else:
+            qs = DonorProfile.objects.all()
 
         blood_group = req.query_params.get('blood_group', '').replace(' ', '+').strip()
         if blood_group and blood_group != 'Any':
@@ -561,7 +573,7 @@ class SocialPostViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ['list', 'retrieve']:
             return [AllowAny()]
-        if self.action in ['list', 'retrieve']:
+        if self.action == 'comments' and getattr(self.request, 'method', 'GET') == 'GET':
             return [AllowAny()]
         return [IsAuthenticated()]
 
@@ -586,7 +598,7 @@ class SocialPostViewSet(viewsets.ModelViewSet):
             )
         serializer.save(author=author)
 
-    @action(detail=True, methods=['post'], permission_classes=[AllowAny])
+    @action(detail=True, methods=['post'])
     def like(self, request, pk=None):
         post = None
         if str(pk).isdigit():
@@ -619,7 +631,7 @@ class SocialPostViewSet(viewsets.ModelViewSet):
             UserNotificationState.increment_for_user(post.author.user)
         return Response({'react_count': react_count, 'is_reacted': is_reacted})
 
-    @action(detail=True, methods=['get', 'post'], permission_classes=[AllowAny])
+    @action(detail=True, methods=['get', 'post'])
     def comments(self, request, pk=None):
         post = None
         if str(pk).isdigit():
@@ -641,10 +653,9 @@ class SocialPostViewSet(viewsets.ModelViewSet):
         if not text:
             return Response({'error': 'Comment text cannot be empty'}, status=status.HTTP_400_BAD_REQUEST)
         
-        user = request.user if request.user.is_authenticated else None
+        user = request.user if request.user and request.user.is_authenticated else None
         if not user:
-            from django.contrib.auth import get_user_model
-            user = get_user_model().objects.first()
+            return Response({'detail': 'Authentication required.'}, status=status.HTTP_401_UNAUTHORIZED)
 
         if post and user:
             comment = Comment.objects.create(post=post, user=user, text=text)
@@ -669,7 +680,7 @@ class SocialPostViewSet(viewsets.ModelViewSet):
             'created_at': timezone.now().isoformat()
         }, status=status.HTTP_201_CREATED)
 
-    @action(detail=True, methods=['post'], permission_classes=[AllowAny])
+    @action(detail=True, methods=['post'])
     def repost(self, request, pk=None):
         original = None
         if str(pk).isdigit():
@@ -680,12 +691,15 @@ class SocialPostViewSet(viewsets.ModelViewSet):
             except Exception:
                 original = SocialPost.objects.first()
 
-        author = None
-        if request.user and request.user.is_authenticated:
-            author = getattr(request.user, 'donorprofile', None)
+        if not request.user or not request.user.is_authenticated:
+            return Response({'detail': 'Authentication required.'}, status=status.HTTP_401_UNAUTHORIZED)
+
+        author = getattr(request.user, 'donorprofile', None)
         if not author:
-            guest_user, _ = User.objects.get_or_create(username='community_donor', defaults={'first_name': 'Community', 'last_name': 'Donor'})
-            author, _ = DonorProfile.objects.get_or_create(user=guest_user, defaults={'phone_number': f'community_{guest_user.id}', 'blood_group': 'O+'})
+            author, _ = DonorProfile.objects.get_or_create(
+                user=request.user,
+                defaults={'phone_number': request.user.username, 'blood_group': 'O+'}
+            )
 
         text = original.text_content if original else "Reposted Community Update"
         repost_instance = SocialPost.objects.create(
@@ -922,6 +936,16 @@ class LocalClubViewSet(viewsets.ModelViewSet):
     queryset = LocalClub.objects.filter(is_verified=True)
     serializer_class = LocalClubSerializer
 
+    ADMIN_ONLY_FIELDS = (
+        'is_verified',
+        'status',
+        'verified_by_admin',
+        'registered_by',
+        'total_donors',
+        'active_donors',
+        'contributions',
+    )
+
     def get_queryset(self):
         queryset = LocalClub.objects.filter(is_verified=True).order_by('-established_year')
         division_id = self.request.query_params.get('division_id', None)
@@ -940,9 +964,34 @@ class LocalClubViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ['list', 'retrieve']:
             return [AllowAny()]
-        if self.action in ['list', 'retrieve']:
-            return [AllowAny()]
+        if self.action in ['create', 'destroy']:
+            return [IsAdminUser()]
         return [IsAuthenticated()]
+
+    def update(self, request, *args, **kwargs):
+        instance = self.get_object()
+        if not (request.user and request.user.is_authenticated and (request.user.is_staff or instance.registered_by_id == request.user.id)):
+            return Response(
+                {'detail': 'You do not have permission to edit this club.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        partial = kwargs.pop('partial', False)
+        serializer = self.get_serializer(instance, data=request.data, partial=partial)
+        if not request.user.is_staff:
+            for field_name in self.ADMIN_ONLY_FIELDS:
+                if field_name in serializer.fields:
+                    serializer.fields[field_name].read_only = True
+        serializer.is_valid(raise_exception=True)
+        self.perform_update(serializer)
+        return Response(serializer.data)
+
+    def destroy(self, request, *args, **kwargs):
+        if not (request.user and request.user.is_authenticated and request.user.is_staff):
+            return Response(
+                {'detail': 'Only administrators can delete clubs.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        return super().destroy(request, *args, **kwargs)
 
 class ExecutiveMemberViewSet(viewsets.ModelViewSet):
     queryset = ExecutiveMember.objects.all()
@@ -960,6 +1009,7 @@ class RegisterClubView(APIView):
     Clubs are saved with status='pending' until an admin approves them.
     """
     permission_classes = [AllowAny]
+    throttle_classes = [__import__('api.throttles', fromlist=['ClubRegisterThrottle']).ClubRegisterThrottle]
 
     def post(self, request, *args, **kwargs):
         serializer = LocalClubRegistrationSerializer(data=request.data)
